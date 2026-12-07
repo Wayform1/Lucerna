@@ -135,20 +135,6 @@ docs/                  Documentación del formato y capturas
 | `Ctrl` + `S` | Guardar proyecto `.lmr` |
 | `Esc` | Cerrar paneles y diálogos |
 
-## Publicar en GitHub
-
-El repositorio ya incluye `.gitignore`, `.gitattributes`, licencia, aviso de terceros y un workflow de integración continua. Con Git instalado:
-
-```bash
-git init
-git add .
-git commit -m "Lucerna 0.1.0"
-git branch -M main
-git remote add origin https://github.com/TU_USUARIO/lucerna.git
-git push -u origin main
-```
-
-Sustituye `TU_USUARIO` por tu cuenta. No subas `release/`, `node_modules/`, `dist/` ni claves de firma: ya están excluidos.
 
 ## Licencia y créditos
 

@@ -1,0 +1,20 @@
+Lucerna
+Copyright (c) 2026 Lucerna contributors
+
+El catálogo de luminarias incluido en src/data/fixtures.json se genera a partir
+del repositorio de Q Light Controller Plus (QLC+):
+
+  https://github.com/mcallegari/qlcplus
+  Copyright (C) Massimo Callegari y colaboradores
+  Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+
+El archivo se regenera con `npm run fixtures`. Los datos se transforman a un
+formato compacto para la aplicación, pero siguen siendo derivados del catálogo
+de QLC+ y conservan su licencia y atribución.
+
+"QLC+" y los nombres de fabricantes y modelos son marcas o nombres comerciales
+de sus respectivos titulares. Lucerna es un proyecto independiente y no está
+afiliado oficialmente a QLC+ ni a ninguno de esos fabricantes.
+
+Las capturas y la documentación de este repositorio se distribuyen bajo la
+misma licencia MIT que el código, salvo que se indique lo contrario.

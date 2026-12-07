@@ -1,0 +1,34 @@
+# Dependencias y builds
+node_modules/
+dist/
+release/
+.vite/
+coverage/
+*.tsbuildinfo
+*.log
+
+# Android (generado por Capacitor/Gradle)
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
+android/app/src/main/assets/capacitor.plugins.json
+
+# Firmas y secretos (no subir nunca)
+*.jks
+*.keystore
+*.p12
+.env
+.env.local
+.env.*.local
+
+# IDE y sistema
+.idea/
+*.iml
+*.hprof
+.DS_Store
+Thumbs.db
+desktop.ini

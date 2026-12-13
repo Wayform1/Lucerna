@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import EmptyState from './components/EmptyState'
 import HelpModal from './components/HelpModal'
 import Icon from './components/Icon'
@@ -10,6 +10,9 @@ import { LUCERNA_EXTENSION, parseProjectText, serializeProject } from './project
 import { useStore } from './store'
 import type { ViewPreset } from './types'
 import { cls, download, downloadDataUrl } from './utils'
+
+// La consola se carga solo al abrirla: la app de diseño no paga su código ni su CSS.
+const ConsoleApp = lazy(() => import('./console/ConsoleApp'))
 
 const VIEW_KEYS: Record<string, ViewPreset> = {
   '1': 'iso',
@@ -35,6 +38,7 @@ export default function App() {
   const [tab, setTab] = useState<SideTab>('stage')
   const [sheet, setSheet] = useState<'left' | 'inspector' | null>(null)
   const [help, setHelp] = useState(false)
+  const [consoleMode, setConsoleMode] = useState(false)
   const [toast, setToast] = useState<{ id: number; message: string; kind: 'ok' | 'error' } | null>(null)
 
   const stage = useStore((s) => s.stage)
@@ -48,6 +52,34 @@ export default function App() {
   }, [])
 
   useEffect(() => () => window.clearTimeout(toastTimer.current), [])
+
+  // Abre la consola dentro de la ventana principal. Si aún no tiene proyecto,
+  // hereda el diseño actual; si ya tiene uno, no lo pisa.
+  const openConsoleView = useCallback(async () => {
+    const s = useStore.getState()
+    if (s.fixtures.length > 0) {
+      const { useConsoleStore } = await import('./console/store')
+      const c = useConsoleStore.getState()
+      if (!c.project) {
+        c.loadProject(
+          { version: 1, stage: s.stage, fixtures: s.fixtures, haze: s.haze, showLabels: s.showLabels },
+          'Diseño actual',
+        )
+      }
+    }
+    setConsoleMode(true)
+  }, [])
+
+  const useDesignInConsole = useCallback(async () => {
+    const s = useStore.getState()
+    const { useConsoleStore } = await import('./console/store')
+    useConsoleStore.getState().loadProject(
+      { version: 1, stage: s.stage, fixtures: s.fixtures, haze: s.haze, showLabels: s.showLabels },
+      'Diseño actual',
+    )
+  }, [])
+
+  const exitConsole = useCallback(() => setConsoleMode(false), [])
 
   const openLeft = (t: SideTab) => {
     if (sheet === 'left' && tab === t) {
@@ -134,6 +166,8 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // En la consola mandan sus propios atajos (Esc vuelve al diseño).
+      if (consoleMode) return
       const el = e.target as HTMLElement | null
       if (el && (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.isContentEditable)) return
       if (e.key === 'Escape') {
@@ -176,7 +210,22 @@ export default function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [])
+  }, [consoleMode])
+
+  if (consoleMode) {
+    return (
+      <Suspense
+        fallback={
+          <div className="boot">
+            <div className="boot-beam" />
+            <div className="boot-name">Lucerna</div>
+          </div>
+        }
+      >
+        <ConsoleApp onExit={exitConsole} onUseDesign={fixtures.length > 0 ? useDesignInConsole : undefined} />
+      </Suspense>
+    )
+  }
 
   return (
     <div className="app">
@@ -184,6 +233,9 @@ export default function App() {
         onScreenshot={onScreenshot}
         onExport={onExport}
         onImport={() => projectInput.current?.click()}
+        onConsole={() => {
+          void openConsoleView()
+        }}
         onHelp={() => setHelp(true)}
       />
 

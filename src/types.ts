@@ -29,7 +29,7 @@ export interface CatalogFixture {
   dd: number
   pw: number
   dmx: number
-  modes: { name: string; channels: number }[]
+  modes: { name: string; channels: number; roles?: string }[]
   f: {
     rgb: boolean
     cmy: boolean

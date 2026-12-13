@@ -60,6 +60,27 @@ Las luminarias que no existen en el catálogo se crean como fichas genéricas y 
 
 QLC+ no almacena posiciones físicas ni alturas, así que la importación reparte las luminarias en filas centradas usando el escenario actual. Después puedes moverlas y apuntarlas como cualquier otra.
 
+## Consola DMX
+
+La consola es un **módulo aparte** para reproducir el espectáculo: abre el `.qxw` diseñado en QLC+ (o el proyecto abierto en Lucerna), reconstruye su **consola virtual** y envía los 512 canales de cada universo por **Art-Net** a un nodo o interfaz DMX. Se abre con el botón de haz de luz de la barra superior y aparece **dentro de la misma ventana**, con un botón para volver al diseño o abrirla en una ventana aparte.
+
+- **Consola virtual**: frames, SoloFrames, botones, faders, escenas, chasers, colecciones y EFX tal como están en el `.qxw`.
+- **Parche**: respeta las direcciones de QLC+ (base 0 internamente, base 1 en pantalla), reparte las que faltan y avisa de solapes.
+- **Monitor**: 512 canales por universo, salida y entrada, con valor, luminaria y rol de cada canal.
+- **Salida Art-Net**: UDP 6454, difusión o IP fija, 25–50 fps, mezcla HTP, grand master, blackout y patrón de prueba.
+- **Entrada Art-Net**: escucha lo que envía QLC+ u otra consola para comprobar el parche.
+- **Usar diseño**: copia las luminarias del proyecto abierto en el diseñador a la consola.
+- **Edición rápida**: intensidad, color, modo y dirección desde el detalle de cada luminaria.
+
+La consola solo envía DMX en la app de escritorio; en el navegador funciona el parche, el monitor y la consola virtual. Los detalles, los roles de canal y los límites están en [docs/CONSOLA.md](docs/CONSOLA.md).
+
+```bash
+npm run dmx:selftest      # mapas de canal, parche y paquete Art-Net
+npm run dmx:udp-test      # envío y escucha UDP reales en localhost
+npm run console:selftest  # consola virtual: escenas, chaser, EFX y salida
+npm run fixtures:maps     # regenera los mapas de canal del catálogo
+```
+
 ## Escritorio (Windows / Linux)
 
 ```bash
@@ -117,11 +138,15 @@ src/
   optics.ts            Apuntado, huella del haz y lux estimados
   three/               Motor Three.js: escena, modelos y shaders
   components/          Paneles de escena, catálogo, lista e inspector
+  console/             Módulo Consola DMX: consola virtual, parche y Art-Net
   data/fixtures.json   Catálogo QLC+ generado
+console.html           Página independiente de la consola
 electron/main.cjs      Proceso principal de Electron
-scripts/               Catálogo, iconos, builds y utilidades
+electron/artnet.cjs    Servicio UDP Art-Net
+electron/preload.cjs   Puente `lucerna.dmx` para la consola
+scripts/               Catálogo, mapas de canal, pruebas DMX, iconos y builds
 android/               Proyecto Capacitor para Android
-docs/                  Documentación del formato y capturas
+docs/                  Documentación del formato, la consola y capturas
 ```
 
 ## Atajos

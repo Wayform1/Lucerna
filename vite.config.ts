@@ -1,6 +1,5 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
-import { resolve } from 'node:path'
 
 export default defineConfig({
   base: './',
@@ -15,12 +14,5 @@ export default defineConfig({
   build: {
     target: 'es2020',
     chunkSizeWarningLimit: 2500,
-    rollupOptions: {
-      input: {
-        // La consola es un módulo aparte: se puede abrir sin cargar el diseñador.
-        main: resolve('index.html'),
-        console: resolve('console.html'),
-      },
-    },
   },
 })

@@ -16,11 +16,10 @@ interface Props {
   onScreenshot: () => void
   onExport: () => void
   onImport: () => void
-  onConsole: () => void
   onHelp: () => void
 }
 
-export default function TopBar({ onScreenshot, onExport, onImport, onConsole, onHelp }: Props) {
+export default function TopBar({ onScreenshot, onExport, onImport, onHelp }: Props) {
   const stage = useStore((s) => s.stage)
   const view = useStore((s) => s.view)
   const setView = useStore((s) => s.setView)
@@ -29,9 +28,6 @@ export default function TopBar({ onScreenshot, onExport, onImport, onConsole, on
   const showLabels = useStore((s) => s.showLabels)
   const setShowLabels = useStore((s) => s.setShowLabels)
   const [hazeOpen, setHazeOpen] = useState(false)
-  const native = Boolean(
-    (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.(),
-  )
 
   return (
     <header className="topbar">
@@ -95,14 +91,8 @@ export default function TopBar({ onScreenshot, onExport, onImport, onConsole, on
 
         <span className="top-sep" />
 
-        <button
-          className="icon-btn"
-          onClick={onConsole}
-          title="Consola DMX y Art-Net"
-          aria-label="Consola DMX"
-          style={native ? { display: 'none' } : undefined}
-        >
-          <Icon name="beam" />
+        <button className="btn subtle" onClick={() => dispatchEvent(new Event('lucerna:consola'))}>
+          Consola
         </button>
         <button className="icon-btn" onClick={onScreenshot} title="Captura PNG" aria-label="Captura">
           <Icon name="camera" />

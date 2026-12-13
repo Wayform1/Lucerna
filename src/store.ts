@@ -108,16 +108,23 @@ function createFixtures(catalogId: string, opts: AddOptions, existing: Fixture[]
   return fixtures
 }
 
+const text = (v: unknown, fallback: string) => (typeof v === 'string' ? v : fallback)
+
 function normalizeProject(p: Project): Project {
   const stage: StageSettings = { ...DEFAULT_STAGE, ...p.stage }
   stage.width = clamp(Number(stage.width) || DEFAULT_STAGE.width, 2, 80)
   stage.depth = clamp(Number(stage.depth) || DEFAULT_STAGE.depth, 2, 80)
   stage.height = clamp(Number(stage.height) || DEFAULT_STAGE.height, 2, 30)
   stage.trim = clamp(Number(stage.trim) || DEFAULT_STAGE.trim, 0.5, stage.height)
+  stage.name = text(stage.name, DEFAULT_STAGE.name)
   const fixtures = (Array.isArray(p.fixtures) ? p.fixtures : [])
-    .filter((f) => f && getCatalog(f.catalogId))
+    .filter((f) => f && typeof f.catalogId === 'string' && getCatalog(f.catalogId))
     .map((f): Fixture => ({
       ...f,
+      id: text(f.id, uid()),
+      label: text(f.label, 'Luminaria'),
+      group: text(f.group, 'Barra 1'),
+      color: /^#[0-9a-f]{6}$/i.test(f.color) ? f.color : '#ffffff',
       x: clamp(Number(f.x) || 0, -stage.width, stage.width),
       z: clamp(Number(f.z) || 0, -stage.depth, stage.depth),
       y: clamp(Number(f.y) || stage.trim, 0.2, stage.height + 4),

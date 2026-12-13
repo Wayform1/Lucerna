@@ -1,6 +1,8 @@
 import { useEffect, useRef, type MutableRefObject } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { attachElements } from './elements3d'
+import { attachLights } from './lights3d'
 import { getCatalog } from '../catalog'
 import { aimOf, beamLength, footprintOf } from '../optics'
 import { useStore } from '../store'
@@ -193,6 +195,8 @@ function createEngine(host: HTMLDivElement, apiRef: MutableRefObject<StageApi | 
     )
     floor.rotation.x = -Math.PI / 2
     floor.position.y = 0
+    floor.receiveShadow = true
+    ;(floor.material as THREE.MeshStandardMaterial).color.setScalar(5) // suelo más claro: así se ven la luz y las sombras
     envGroup.add(floor)
 
     // Retícula de 1 m
@@ -587,6 +591,10 @@ function createEngine(host: HTMLDivElement, apiRef: MutableRefObject<StageApi | 
   }
   renderer.domElement.addEventListener('pointerdown', onPointerDown)
   renderer.domElement.addEventListener('pointerup', onPointerUp)
+  const detachElements = attachElements(scene, camera, renderer.domElement, controls)
+  // La luz sobre el suelo la ponen focos reales, que sí respetan las sombras.
+  poolGroup.visible = false
+  const detachLights = attachLights(scene, renderer)
 
   function resize() {
     const w = host.clientWidth || 1
@@ -642,6 +650,8 @@ function createEngine(host: HTMLDivElement, apiRef: MutableRefObject<StageApi | 
       cancelAnimationFrame(raf)
       ro.disconnect()
       controls.dispose()
+      detachElements()
+      detachLights()
       renderer.domElement.removeEventListener('pointerdown', onPointerDown)
       renderer.domElement.removeEventListener('pointerup', onPointerUp)
       disposeObject(envGroup)

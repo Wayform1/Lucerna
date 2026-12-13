@@ -48,6 +48,67 @@ export function defaultBeam(kind: FixtureKind): number {
   return DEFAULT_BEAM[kind] ?? 20
 }
 
+const KINDS = new Set(Object.keys(DEFAULT_BEAM))
+
+const text = (v: unknown, fallback = '') => (typeof v === 'string' && v.trim() ? v : fallback)
+const positive = (v: unknown, fallback = 0) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : fallback)
+const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : [])
+
+/**
+ * Valida y completa una ficha que viene de un archivo o del almacenamiento.
+ * Devuelve null si no se puede identificar; el resto de campos se reparan.
+ */
+export function sanitizeFixture(raw: unknown): CatalogFixture | null {
+  if (!raw || typeof raw !== 'object') return null
+  const r = raw as Record<string, unknown>
+  const id = text(r.id)
+  const n = text(r.n)
+  if (!id.startsWith('custom:') || !n) return null
+
+  const k = (KINDS.has(r.k as string) ? r.k : 'other') as FixtureKind
+  const flags = (r.f && typeof r.f === 'object' ? r.f : {}) as Record<string, unknown>
+  const bmin = positive(r.bmin) || positive(r.bmax) || DEFAULT_BEAM[k]
+  const modes = list(r.modes).flatMap((m) => {
+    const mode = m as { name?: unknown; channels?: unknown } | null
+    return mode ? [{ name: text(mode.name, 'Modo'), channels: positive(mode.channels) }] : []
+  })
+  const dmx = positive(r.dmx)
+
+  return {
+    id,
+    n,
+    m: text(r.m, 'Genérico'),
+    t: text(r.t, 'Other'),
+    k,
+    bmin,
+    bmax: positive(r.bmax) || bmin,
+    lm: positive(r.lm),
+    pmin: positive(r.pmin),
+    tmax: positive(r.tmax),
+    w: positive(r.w),
+    dw: positive(r.dw),
+    dh: positive(r.dh),
+    dd: positive(r.dd),
+    pw: positive(r.pw),
+    dmx,
+    modes: modes.length ? modes : [{ name: 'Principal', channels: dmx }],
+    f: {
+      rgb: flags.rgb === true,
+      cmy: flags.cmy === true,
+      wheel: flags.wheel === true,
+      gobo: flags.gobo === true,
+      pan: flags.pan === true,
+      tilt: flags.tilt === true,
+      zoom: flags.zoom === true,
+      strobe: flags.strobe === true,
+      dimmer: flags.dimmer !== false,
+    },
+    col: list(r.col).filter((c): c is string => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c)),
+    gobos: list(r.gobos).filter((g): g is string => typeof g === 'string'),
+    src: text(r.src, 'custom'),
+  }
+}
+
 let custom: CatalogFixture[] = load()
 
 function load(): CatalogFixture[] {
@@ -55,7 +116,8 @@ function load(): CatalogFixture[] {
     const raw = localStorage.getItem(KEY)
     if (!raw) return []
     const parsed = JSON.parse(raw)
-    return Array.isArray(parsed) ? parsed.filter((f) => f && f.id && f.n) : []
+    // También repara las fichas defectuosas que ya estuvieran guardadas.
+    return Array.isArray(parsed) ? parsed.flatMap((f) => sanitizeFixture(f) ?? []) : []
   } catch {
     return []
   }

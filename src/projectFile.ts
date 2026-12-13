@@ -1,5 +1,5 @@
 import { CATALOG, defaultColor, getCatalog } from './catalog'
-import { defaultBeam, getCustomFixture, getCustomFixtures, kindFromType, upsertCustomFixture } from './customFixtures'
+import { defaultBeam, getCustomFixture, getCustomFixtures, kindFromType, sanitizeFixture, upsertCustomFixture } from './customFixtures'
 import {
   DEFAULT_STAGE,
   KIND_PREFIX,
@@ -100,10 +100,9 @@ function parseLucernaProject(raw: unknown): ImportResult {
   }
 
   if (Array.isArray(data.customFixtures)) {
-    for (const fx of data.customFixtures) {
-      if (fx && typeof fx.id === 'string' && fx.id.startsWith('custom:') && fx.n) {
-        upsertCustomFixture(fx)
-      }
+    for (const raw of data.customFixtures) {
+      const fx = sanitizeFixture(raw)
+      if (fx) upsertCustomFixture(fx)
     }
   }
 
@@ -284,7 +283,8 @@ function layoutPositions(count: number, stage: StageSettings): LayoutPosition[] 
   const rows = Math.ceil(count / cols)
   const spacingX = cols > 1 ? usableW / (cols - 1) : 0
   const rowGap = Math.min(2.4, Math.max(1.1, stage.depth * 0.16))
-  const firstZ = Math.min(stage.depth / 2 - 1.2, ((rows - 1) * rowGap) / 2)
+  // La primera barra va al frente (lado del público); las siguientes, hacia el fondo.
+  const firstZ = stage.depth / 2 - 0.5
 
   return Array.from({ length: count }, (_, i) => {
     const row = Math.floor(i / cols)

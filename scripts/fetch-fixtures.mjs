@@ -7,7 +7,6 @@
 import { XMLParser } from 'fast-xml-parser'
 import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 
 const REPO = 'mcallegari/qlcplus'
 const REF = 'master'
@@ -32,68 +31,6 @@ const deg = (v) => {
   return n > 0 ? Math.round(n * 10) / 10 : 0
 }
 const hex = (v) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : null)
-
-/**
- * Rol DMX de un canal, en un solo carácter. Se guarda por posición dentro de
- * cada modo para poder leer y escribir DMX sin ambigüedad.
- *
- * d dimmer · D dimmer fino · r/g/b/w/a/u color · c/m/y CMY
- * p/P pan · t/T tilt · z zoom · f foco · s estrobo
- * G gobo · h rueda de color · S velocidad · o otro/sin usar
- */
-const wordsOf = (value) =>
-  String(value ?? '')
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter(Boolean)
-
-export function roleOf(name, preset, groups = []) {
-  const words = new Set(wordsOf(name))
-  const has = (...list) => list.some((word) => words.has(word))
-  const p = String(preset ?? '')
-  const g = groups
-
-  // Velocidad y mantenimiento mandan sobre el resto: «Pan speed» no es pan.
-  if (has('speed', 'velocidad', 'tiempo') || g.includes('Speed')) return 'S'
-  if (has('macro', 'reset', 'program', 'maintenance', 'mode') || g.includes('Maintenance')) return 'o'
-
-  // Canales finos (16 bits) antes que sus canales gruesos.
-  if (has('fine')) {
-    if (p.startsWith('PositionPan') || has('pan')) return 'P'
-    if (p.startsWith('PositionTilt') || has('tilt')) return 'T'
-    if (p.startsWith('Intensity') || has('dimmer', 'intensity', 'brillo')) return 'D'
-  }
-
-  if (p === 'IntensityRed' || has('red')) return 'r'
-  if (p === 'IntensityGreen' || has('green')) return 'g'
-  if (p === 'IntensityBlue' || has('blue')) return 'b'
-  if (p === 'IntensityWhite' || has('white')) return 'w'
-  if (p === 'IntensityAmber' || has('amber')) return 'a'
-  if (p === 'IntensityUV' || has('uv', 'ultraviolet')) return 'u'
-  if (p === 'IntensityCyan' || has('cyan')) return 'c'
-  if (p === 'IntensityMagenta' || has('magenta')) return 'm'
-  if (p === 'IntensityYellow' || has('yellow')) return 'y'
-
-  if (p.startsWith('Intensity') && !p.includes('Fine')) return 'd'
-  if (g.includes('Intensity') && has('dimmer', 'master', 'intensity', 'brillo', 'gross')) return 'd'
-
-  if (p.startsWith('PositionPan') || g.includes('PositionPan') || has('pan')) return 'p'
-  if (p.startsWith('PositionTilt') || g.includes('PositionTilt') || has('tilt')) return 't'
-
-  if (p.startsWith('BeamZoom') || has('zoom')) return 'z'
-  if (p.startsWith('BeamFocus') || g.includes('Focus') || has('focus')) return 'f'
-
-  if (p.startsWith('Shutter') || g.includes('Shutter') || has('strobe', 'shutter')) return 's'
-
-  // Un gobo giratorio o con índice no elige gobo: es un efecto aparte.
-  if ((p.startsWith('Gobo') || g.includes('Gobo') || has('gobo')) && has('rotation', 'rotate', 'spin', 'index', 'shake', 'scroll')) {
-    return 'o'
-  }
-  if (p.startsWith('Gobo') || g.includes('Gobo') || has('gobo')) return 'G'
-
-  if (p.startsWith('Color') || g.includes('Colour') || has('color', 'colour')) return 'h'
-  return 'o'
-}
 
 const TYPE_KIND = [
   [/moving head/i, 'moving'],
@@ -124,7 +61,7 @@ const DEFAULT_BEAM = {
   other: 20,
 }
 
-export function parseFixture(xml, file) {
+function parseFixture(xml, file) {
   const root = parser.parse(xml)?.FixtureDefinition
   if (!root) return null
   const manufacturer = String(root.Manufacturer ?? '').trim()
@@ -132,16 +69,6 @@ export function parseFixture(xml, file) {
   if (!manufacturer || !model) return null
 
   const channels = asArray(root.Channel)
-  /** Datos de cada canal por nombre, para resolver los modos. */
-  const channelInfo = new Map()
-  for (const ch of channels) {
-    const name = String(ch?.['@_Name'] ?? '').trim()
-    if (!name) continue
-    channelInfo.set(name, {
-      preset: String(ch?.['@_Preset'] ?? ''),
-      groups: asArray(ch?.Group).map((g) => String(g?.['#text'] ?? g ?? '')),
-    })
-  }
   const prefs = new Set()
   const colors = new Set()
   const gobos = new Set()
@@ -206,41 +133,11 @@ export function parseFixture(xml, file) {
     lensMin = lensMax = DEFAULT_BEAM[kind] ?? 20
   }
 
-  const rolesOf = (list, resolve) =>
-    list
-      .map((ch) => {
-        // En los modos, cada entrada referencia un canal por su nombre.
-        if (ch && typeof ch === 'object' && ch['@_Name']) {
-          const name = String(ch['@_Name'])
-          const groups = asArray(ch.Group).map((g) => String(g?.['#text'] ?? g ?? ''))
-          return roleOf(name, ch['@_Preset'], groups)
-        }
-        const name = String(ch?.['#text'] ?? ch ?? '').trim()
-        const meta = resolve.get(name)
-        return roleOf(name, meta?.preset ?? '', meta?.groups ?? [])
-      })
-      .join('')
-
   const modes = asArray(root.Mode).map((m) => {
     const list = asArray(m.Channel)
-    return {
-      name: String(m?.['@_Name'] ?? 'Modo'),
-      channels: list.length,
-      roles: rolesOf(list, channelInfo),
-    }
+    return { name: String(m?.['@_Name'] ?? 'Modo'), channels: list.length }
   })
-  if (!modes.length) {
-    modes.push({
-      name: 'Principal',
-      channels: channels.length,
-      roles: channels
-        .map((ch) => {
-          const groups = asArray(ch?.Group).map((g) => String(g?.['#text'] ?? g ?? ''))
-          return roleOf(ch?.['@_Name'], ch?.['@_Preset'], groups)
-        })
-        .join(''),
-    })
-  }
+  if (!modes.length) modes.push({ name: 'Principal', channels: channels.length })
 
   const wheel = [...colors].slice(0, 24)
   const rgb =
@@ -345,11 +242,7 @@ async function main() {
   console.log('· Escrito', OUT)
 }
 
-const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
-
-if (isMain) {
-  main().catch((err) => {
-    console.error(err)
-    process.exit(1)
-  })
-}
+main().catch((err) => {
+  console.error(err)
+  process.exit(1)
+})

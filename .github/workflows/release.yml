@@ -4,6 +4,7 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch: # permite compilar a mano, sin publicar
 
 permissions:
   contents: write
@@ -55,7 +56,7 @@ jobs:
         run: npm run build
 
       - name: Empaquetar tar.gz
-        run: npx electron-builder --linux tar.gz
+        run: npx electron-builder --linux tar.gz --publish never
 
       - name: Corregir permisos del tar
         run: python3 scripts/fix-linux-tar.py release
@@ -108,6 +109,7 @@ jobs:
   release:
     name: Publicar release
     needs: [windows, linux, android]
+    if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     steps:
       - name: Descargar artefactos

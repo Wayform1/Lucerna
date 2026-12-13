@@ -12,7 +12,7 @@
   background:repeating-linear-gradient(#ffffff2e 0 1px, transparent 1px 10%) center/70% calc(100% - 20px) no-repeat; }
 .vc-slot { position:absolute; left:50%; top:10px; bottom:10px; width:8px; margin-left:-4px; background:var(--well); border-radius:4px; box-shadow:inset 0 1px 3px #000; pointer-events:none; }
 .vc-fill { position:absolute; left:0; right:0; bottom:0; height:var(--v); background:var(--c); border-radius:4px; box-shadow:0 0 8px var(--c); }
-.vc-cap { position:absolute; left:50%; width:32px; height:20px; margin-left:-16px; bottom:calc(var(--v) * (100% - 20px) / 100%); border-radius:3px;
+.vc-cap { position:absolute; left:50%; width:32px; height:20px; margin-left:-16px; bottom:calc(var(--n) * (100% - 20px)); border-radius:3px;
   background:linear-gradient(#777f8d,#3c414c 45%,#fff 46% 54%,#30343d 55%,#555c69); box-shadow:0 4px 7px #000a; pointer-events:none; }
 .vc .vc-track input[type=range] { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; writing-mode:vertical-lr; direction:rtl; cursor:ns-resize; touch-action:none; }
 .vc .vc-track input:focus-visible ~ .vc-cap { outline:2px solid var(--lit); outline-offset:2px; }

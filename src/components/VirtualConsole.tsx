@@ -5,6 +5,7 @@ import { useStore } from '../store'
 import { useAudio } from '../useAudio'
 import { MODES, PALETTE, defaultRhythms, readRhythms, rhythmLevels, saveRhythms, type Rhythm, type RhythmMode } from '../rhythm'
 import { useDmx, type Patch } from '../useDmx'
+import { bindLabel, useMidi } from '../useMidi'
 import StageView, { type StageApi } from '../three/StageView'
 
 type Levels = Record<string, number> // "fixtureQLC.canal" -> 0..255
@@ -204,6 +205,38 @@ export default function VirtualConsole({ initialXml }: { initialXml?: string }) 
   const dmxControls = useDmx(levels, show?.patch)
   const audio = useAudio()
 
+  // MIDI: cada control registra su acción; las asignaciones se aprenden pulsando el control y luego el del controlador.
+  const actions = useRef<Record<string, { set?: (v: number) => void; press?: () => void }>>({})
+  const held = useRef<Record<string, boolean>>({})
+  const [learn, setLearn] = useState(false)
+  const [target, setTarget] = useState<string | null>(null)
+  const [midiPanel, setMidiPanel] = useState(false)
+  const onMidi = useRef<(s: number, d1: number, d2: number) => void>(() => {})
+  const midi = useMidi(onMidi)
+  onMidi.current = (status, d1, d2) => {
+    const kind = status & 0xf0
+    if (kind !== 0xb0 && kind !== 0x90 && kind !== 0x80) return
+    const note = kind !== 0xb0
+    const ch = status & 15
+    const value = kind === 0x80 ? 0 : d2
+    if (learn && target) {
+      if (note && value === 0) return
+      midi.updateMap({ ...midi.map, [target]: { note, ch, n: d1 } })
+      setTarget(null)
+      return
+    }
+    for (const [path, bind] of Object.entries(midi.map)) {
+      if (bind.note !== note || bind.ch !== ch || bind.n !== d1) continue
+      const action = actions.current[path]
+      if (action?.set) action.set(Math.round((value / 127) * 255))
+      else if (action?.press) {
+        const down = note ? value > 0 : value >= 64
+        if (down && !held.current[path]) action.press()
+        held.current[path] = down
+      }
+    }
+  }
+
   const [liveRect, setLiveRect] = useState(readLive)
   const liveDrag = useRef<{ resize: boolean; px: number; py: number; from: Rect } | null>(null)
   const top = (44 + LIVE_Y * zoom) / screen.h
@@ -335,6 +368,7 @@ export default function VirtualConsole({ initialXml }: { initialXml?: string }) 
           return next
         })
       }
+      actions.current[path] = { press: click }
       return (
         <button key={key} className={`vc-pad${stop ? ' stop' : ''}${fn in on ? ' on' : ''}`} style={{ '--c': tint(show, fn) } as CSSProperties} aria-pressed={stop ? undefined : fn in on} disabled={!ok} onClick={click} title={ok ? label : `${label} (no simulado)`}>
           {label}{!stop && <i />}
@@ -347,8 +381,9 @@ export default function VirtualConsole({ initialXml }: { initialXml?: string }) 
       const k = `${key}:${fn}`
       const ok = supported(show, fn)
       const value = faders[k] ?? 0
+      actions.current[path] = { set: (v) => setFaders((f) => ({ ...f, [k]: v })) }
       return (
-        <div key={key} className={`vc-fader${value ? ' on' : ''}${ok ? '' : ' off'}`} style={{ '--v': `${(value / 255) * 100}%`, '--c': tint(show, fn) } as CSSProperties} title={ok ? caption : `${caption} (no simulado)`}>
+        <div key={key} className={`vc-fader${value ? ' on' : ''}${ok ? '' : ' off'}`} style={{ '--v': `${(value / 255) * 100}%`, '--n': value / 255, '--c': tint(show, fn) } as CSSProperties} title={ok ? caption : `${caption} (no simulado)`}>
           <span className="vc-value">{value}</span>
           <div className="vc-track">
             <input type="range" aria-label={caption} min={0} max={255} disabled={!ok} value={value} onChange={(e) => setFaders({ ...faders, [k]: Number(e.target.value) })} />
@@ -363,6 +398,7 @@ export default function VirtualConsole({ initialXml }: { initialXml?: string }) 
       const fn = kid(w, 'Chaser')?.textContent ?? ''
       const steps = show.fns[fn]?.steps ?? []
       const go = (d: number) => steps.length && setCue({ fn, i: cue ? (cue.i + d + steps.length) % steps.length : 0 })
+      actions.current[path] = { press: () => go(1) }
       return (
         <div key={key} className="vc-frame vc-cue">
           <div className="vc-title">{caption || 'Lista de cues'}</div>
@@ -385,7 +421,8 @@ export default function VirtualConsole({ initialXml }: { initialXml?: string }) 
   const shell = (path: string, width: number, height: number, at: { x: number; y: number }, frame: boolean, content: ReactNode): ReactNode => (
     <div
       key={path}
-      style={{ position: 'absolute', left: at.x, top: at.y, width, height, cursor: edit ? 'move' : undefined, outline: edit ? '1px dashed #fb4' : undefined, touchAction: edit ? 'none' : undefined }}
+      onClick={learn ? (e) => { e.stopPropagation(); if (actions.current[path]) setTarget(path) } : undefined}
+      style={{ position: 'absolute', left: at.x, top: at.y, width, height, cursor: edit ? 'move' : learn ? 'pointer' : undefined, outline: edit ? '1px dashed #fb4' : learn ? (target === path ? '2px solid #4cf' : '1px dashed #4cf') : undefined, touchAction: edit ? 'none' : undefined }}
       onPointerDown={edit ? (e) => {
         e.stopPropagation()
         e.currentTarget.setPointerCapture(e.pointerId)
@@ -402,7 +439,8 @@ export default function VirtualConsole({ initialXml }: { initialXml?: string }) 
         drag.current = null
       }}
     >
-      <div style={{ width: '100%', height: '100%', pointerEvents: edit && !frame ? 'none' : undefined }}>{content}</div>
+      {learn && midi.map[path] && <span style={{ position: 'absolute', top: -1, right: -1, zIndex: 2, padding: '0 3px', fontSize: 10, background: '#4cf', color: '#000', pointerEvents: 'none', whiteSpace: 'nowrap' }}>{bindLabel(midi.map[path])}</span>}
+      <div style={{ width: '100%', height: '100%', pointerEvents: (edit || learn) && !frame ? 'none' : undefined }}>{content}</div>
     </div>
   )
   const widget = (w: Element, solo: string[] | null, path: string): ReactNode =>
@@ -412,13 +450,14 @@ export default function VirtualConsole({ initialXml }: { initialXml?: string }) 
     if (!rhythmOn.includes(id)) audio.start() // los ritmos necesitan oír la música
     setRhythmOn(rhythmOn.includes(id) ? rhythmOn.filter((r) => r !== id) : [...rhythmOn, id])
   }
-  const rhythmFrame = rhythms.length > 0 && shell('ritmo', 170, 32 + rhythms.length * 44, pos.ritmo ?? { x: screen.w / zoom - 185, y: 235 }, false,
+  rhythms.forEach((r) => { actions.current[`ritmo:${r.id}`] = { press: () => toggleRhythm(r.id) } })
+  const rhythmFrame = rhythms.length > 0 && shell('ritmo', 170, 32 + rhythms.length * 44, pos.ritmo ?? { x: screen.w / zoom - 185, y: 235 }, learn && !edit,
     <div className="vc-frame">
       <div className="vc-title">RITMOS</div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: 6 }}>
         {rhythms.map((r) => (
-          <button key={r.id} className={`vc-pad${rhythmOn.includes(r.id) ? ' on' : ''}`} style={{ '--c': r.lamps[0]?.color, height: 38 } as CSSProperties} aria-pressed={rhythmOn.includes(r.id)} onClick={() => toggleRhythm(r.id)}>
-            {r.name}<i />
+          <button key={r.id} className={`vc-pad${rhythmOn.includes(r.id) ? ' on' : ''}`} style={{ '--c': r.lamps[0]?.color, height: 38, outline: target === `ritmo:${r.id}` ? '2px solid #4cf' : undefined } as CSSProperties} aria-pressed={rhythmOn.includes(r.id)} onClick={() => (learn ? setTarget(`ritmo:${r.id}`) : toggleRhythm(r.id))}>
+            {r.name}{learn && midi.map[`ritmo:${r.id}`] ? ` · ${bindLabel(midi.map[`ritmo:${r.id}`])}` : ''}<i />
           </button>
         ))}
       </div>
@@ -435,9 +474,31 @@ export default function VirtualConsole({ initialXml }: { initialXml?: string }) 
         <label className="btn subtle">Cargar .qxw<input type="file" accept=".qxw" hidden onChange={(e) => { e.target.files?.[0]?.text().then((t) => read(t)); e.target.value = '' }} /></label>
         {error && <span role="alert">{error}</span>}
         {show && <button className="btn subtle" style={{ width: 'auto' }} onClick={() => setEditor(true)}>Ritmos</button>}
+        <button className="btn subtle" style={{ width: 'auto' }} aria-pressed={midiPanel} onClick={() => { setMidiPanel(!midiPanel); setLearn(false); setTarget(null) }}>MIDI{learn ? ' ●' : ''}</button>
         {dmxControls}
         {audio.controls}
       </div>
+      {midiPanel && (
+        <div role="dialog" aria-label="MIDI" style={{ position: 'fixed', top: 50, right: 10, zIndex: 135, width: 310, padding: 12, display: 'grid', gap: 8, background: '#1d2027', border: '1px solid #3a3f49', borderRadius: 10, fontSize: 13 }}>
+          {!midi.supported ? <span>Este dispositivo no admite MIDI.</span> : (
+            <>
+              <select className="btn subtle" aria-label="Entrada MIDI" value={midi.device} onChange={(e) => midi.chooseDevice(e.target.value)}>
+                <option value="">{midi.inputs.length ? 'Todas las entradas' : 'No hay controladores conectados'}</option>
+                {midi.inputs.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
+              </select>
+              <small role="status">Último mensaje: {midi.last || 'ninguno'}</small>
+              <button className="btn subtle" aria-pressed={learn} onClick={() => { setLearn(!learn); setTarget(null) }}>{learn ? '✓ Terminar de asignar' : 'Asignar controles'}</button>
+              {learn && <small>{target ? `Ahora mueve o pulsa el control del controlador${midi.map[target] ? ' (sustituirá el actual)' : ''}.` : 'Pulsa un fader o botón de la consola para elegirlo.'}</small>}
+              {learn && target && midi.map[target] && (
+                <button className="btn subtle" onClick={() => { const { [target]: _removed, ...rest } = midi.map; midi.updateMap(rest) }}>Quitar asignación ({bindLabel(midi.map[target])})</button>
+              )}
+              <small>{Object.keys(midi.map).length} controles asignados</small>
+              {Object.keys(midi.map).length > 0 && <button className="btn subtle" onClick={() => confirm('¿Borrar todas las asignaciones MIDI?') && midi.updateMap({})}>Borrar todas</button>}
+              {midi.error && <span role="alert">{midi.error}</span>}
+            </>
+          )}
+        </div>
+      )}
       {editor && show && <RhythmEditor rhythms={rhythms} lamps={Object.keys(show.ids)} onChange={(next) => { setRhythms(next); saveRhythms(next); setRhythmOn((on) => on.filter((id) => next.some((r) => r.id === id))) }} onClose={() => setEditor(false)} />}
       {root && <div style={{ position: 'relative', width: screen.w / zoom, height: H, zoom }}>{kids(root).filter((c) => kid(c, 'WindowState')).map((c, i) => widget(c, null, String(i)))}{rhythmFrame}</div>}
       <div style={{ position: 'fixed', left: `${live.x * 100}%`, top: `${live.y * 100}%`, width: `${live.w * 100}%`, height: `${live.h * 100}%`, boxSizing: 'border-box', border: `2px solid ${edit ? '#fb4' : '#556'}`, background: '#070a0d' }}>

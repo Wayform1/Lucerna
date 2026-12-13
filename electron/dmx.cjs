@@ -29,8 +29,8 @@ function setupDmx() {
 
   // DMX USB: permite Web Serial y deja elegir el puerto.
   const ses = session.defaultSession
-  // Serial para el DMX USB y micrófono para seguir la música.
-  const allowed = (permission) => permission === 'serial' || permission === 'media'
+  // Serial para el DMX USB, micrófono para seguir la música y MIDI para los controladores.
+  const allowed = (permission) => ['serial', 'media', 'midi'].includes(permission)
   ses.setPermissionCheckHandler((_wc, permission) => allowed(permission))
   ses.setPermissionRequestHandler((_wc, permission, callback) => callback(allowed(permission)))
   ses.setDevicePermissionHandler((details) => details.deviceType === 'serial')

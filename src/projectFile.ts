@@ -1,4 +1,5 @@
 import { CATALOG, defaultColor, getCatalog } from './catalog'
+import { collectSession, type Session } from './session'
 import { defaultBeam, getCustomFixture, getCustomFixtures, kindFromType, sanitizeFixture, upsertCustomFixture } from './customFixtures'
 import {
   DEFAULT_STAGE,
@@ -23,6 +24,8 @@ export interface LucernaFile extends Project {
   savedAt: string
   /** Definiciones de fixtures propios usadas por el proyecto. */
   customFixtures?: CatalogFixture[]
+  /** Consola de QLC+, distribución de la consola, ritmos, MIDI y elementos del escenario. */
+  session?: Session
 }
 
 export interface ImportOptions {
@@ -33,6 +36,8 @@ export interface ImportOptions {
 
 export interface ImportResult {
   project: Project
+  /** Consola y elementos guardados junto al proyecto (solo en archivos .lmr). */
+  session?: Session
   source: 'lucerna' | 'qlc'
   /** Luminarias que forman el proyecto resultante. */
   imported: number
@@ -56,6 +61,7 @@ export function serializeProject(project: Project): string {
     .map((id) => getCustomFixture(id))
     .filter((f): f is CatalogFixture => Boolean(f))
 
+  const session = collectSession()
   const file: LucernaFile = {
     format: LUCERNA_FORMAT,
     app: APP_NAME,
@@ -66,6 +72,7 @@ export function serializeProject(project: Project): string {
     haze: project.haze,
     showLabels: project.showLabels,
     ...(customFixtures.length ? { customFixtures } : {}),
+    ...(session ? { session } : {}),
   }
   return JSON.stringify(file, null, 2)
 }
@@ -116,6 +123,7 @@ function parseLucernaProject(raw: unknown): ImportResult {
   }
   return {
     project,
+    session: data.session && typeof data.session === 'object' ? data.session : undefined,
     source: 'lucerna',
     imported: known,
     matched: known,

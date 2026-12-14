@@ -9,6 +9,7 @@ import Sidebar, { type SideTab } from './components/Sidebar'
 import TopBar from './components/TopBar'
 import StageView, { type StageApi } from './three/StageView'
 import { LUCERNA_EXTENSION, parseProjectText, serializeProject } from './projectFile'
+import { applySession } from './session'
 import { useStore } from './store'
 import type { ViewPreset } from './types'
 import { cls, download, downloadDataUrl } from './utils'
@@ -82,7 +83,7 @@ export default function App() {
       showLabels: s.showLabels,
     }
     download(`lucerna-${slug(s.stage.name)}${LUCERNA_EXTENSION}`, serializeProject(project))
-    notify('Proyecto guardado (.lmr)')
+    notify('Proyecto guardado (.lmr) con la consola y los elementos')
   }
 
   const onImportFile = async (file: File) => {
@@ -95,6 +96,7 @@ export default function App() {
         showLabels: state.showLabels,
       })
       state.loadProject(result.project)
+      applySession(result.session) // consola, ritmos, MIDI y elementos que viajan con el proyecto
       state.refreshCatalog()
       setTab('stage')
       setSheet(null)
@@ -114,13 +116,24 @@ export default function App() {
         notify(
           result.skipped
             ? `Proyecto abierto · ${result.skipped} luminarias sin catálogo`
-            : `Proyecto abierto · ${result.imported} luminarias`,
+            : `Proyecto abierto · ${result.imported} luminarias${result.session?.console ? ' · con consola' : ''}`,
         )
       }
     } catch (err) {
       notify(err instanceof Error ? err.message : 'No se pudo abrir el archivo', 'error')
     }
   }
+
+  // La consola puede abrir y guardar el proyecto sin volver al diseño.
+  useEffect(() => {
+    const open = () => projectInput.current?.click()
+    addEventListener('lucerna:guardar', onExport)
+    addEventListener('lucerna:abrir', open)
+    return () => {
+      removeEventListener('lucerna:guardar', onExport)
+      removeEventListener('lucerna:abrir', open)
+    }
+  })
 
   const startNew = () => {
     useStore.getState().newProject()

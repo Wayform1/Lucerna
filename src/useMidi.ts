@@ -20,6 +20,8 @@ export function useMidi(onMessage: MutableRefObject<(status: number, d1: number,
   const [inputs, setInputs] = useState<{ id: string; name: string }[]>([])
   const [last, setLast] = useState('')
   const [error, setError] = useState('')
+  const [status, setStatus] = useState<'pidiendo' | 'ok' | 'error'>('pidiendo')
+  const [attempt, setAttempt] = useState(0)
   const supported = typeof navigator !== 'undefined' && 'requestMIDIAccess' in navigator
 
   const save = (nextMap: MidiMap, nextDevice: string) => {
@@ -32,9 +34,12 @@ export function useMidi(onMessage: MutableRefObject<(status: number, d1: number,
     if (!supported) return
     let access: MIDIAccess | undefined
     let stop = false
+    setStatus('pidiendo')
+    setError('')
     navigator.requestMIDIAccess().then((a) => {
       if (stop) return
       access = a
+      setStatus('ok')
       const attach = () => {
         setInputs([...a.inputs.values()].map((i) => ({ id: i.id, name: i.name || i.id })))
         a.inputs.forEach((input) => {
@@ -49,13 +54,20 @@ export function useMidi(onMessage: MutableRefObject<(status: number, d1: number,
       }
       a.onstatechange = attach
       attach()
-    }).catch((e) => setError(`MIDI: ${(e as Error).message}`))
+    }).catch((e) => { setStatus('error'); setError(`${(e as Error).name}: ${(e as Error).message}`) })
     return () => {
       stop = true
       access?.inputs.forEach((i) => { i.onmidimessage = null })
       if (access) access.onstatechange = null
     }
-  }, [device, supported])
+  }, [device, supported, attempt])
 
-  return { map, updateMap, device, chooseDevice, inputs, last, error, supported }
+  // Al abrir un proyecto con asignaciones guardadas, se vuelven a leer.
+  useEffect(() => {
+    const reload = () => { const r = read(); setMap(r.map); setDevice(r.device) }
+    addEventListener('lucerna:sesion', reload)
+    return () => removeEventListener('lucerna:sesion', reload)
+  }, [])
+
+  return { map, updateMap, device, chooseDevice, inputs, last, error, supported, status, retry: () => setAttempt((n) => n + 1) }
 }

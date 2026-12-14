@@ -112,7 +112,9 @@ function load(xml: string, savedIds?: Record<string, string>): Show {
   if (!vc) throw new Error('El archivo no tiene consola virtual.')
   // Si las luminarias ya están en el diseño, se conservan sus posiciones.
   const current = new Set(useStore.getState().fixtures.map((f) => f.id))
-  const keep = !!savedIds && Object.values(savedIds).every((id) => current.has(id))
+  const qlcIds = kids(engine, 'Fixture').filter((f) => kid(f, 'Manufacturer') && kid(f, 'Model')).map((f) => kid(f, 'ID')!.textContent!)
+  const sameFixtures = !!savedIds && qlcIds.length === Object.keys(savedIds).length && qlcIds.every((id) => id in savedIds)
+  const keep = sameFixtures && Object.values(savedIds!).every((id) => current.has(id))
   if (!keep) useStore.getState().loadProject(project)
   const loaded = useStore.getState().fixtures
   const ids: Record<string, string> = keep ? { ...savedIds } : {}
@@ -279,7 +281,10 @@ export default function VirtualConsole({ initialXml }: { initialXml?: string }) 
   const read = (xml: string, previous?: Saved) => {
     try {
       const next = load(xml, previous?.ids)
-      const nextPos = previous?.v === LAYOUT ? previous.pos : defaults(next.vc)
+      // Se conserva la distribución guardada si la consola tiene los mismos bloques.
+      const fresh = defaults(next.vc)
+      const reusable = previous?.v === LAYOUT && Object.keys(fresh).length === Object.keys(previous.pos).filter((k) => /^\d+$/.test(k)).length
+      const nextPos = reusable ? previous!.pos : fresh
       if (readRhythms() === null) {
         const first = defaultRhythms(Object.keys(next.patch))
         setRhythms(first); saveRhythms(first)
@@ -291,14 +296,21 @@ export default function VirtualConsole({ initialXml }: { initialXml?: string }) 
     }
   }
   useEffect(() => {
-    const previous = readSaved()
-    if (previous) read(previous.xml, previous)
-    else if (initialXml) read(initialXml)
+    const restore = () => {
+      const previous = readSaved()
+      if (previous) read(previous.xml, previous)
+      else if (initialXml) read(initialXml)
+      setLiveRect(readLive())
+      setRhythms(readRhythms() ?? [])
+      setRhythmOn([])
+    }
+    restore()
+    addEventListener('lucerna:sesion', restore)
     const show = () => { useStore.setState({ selectedId: null }); setOpen(true) }
     const resize = () => setScreen({ w: innerWidth, h: innerHeight })
     addEventListener('lucerna:consola', show)
     addEventListener('resize', resize)
-    return () => { removeEventListener('lucerna:consola', show); removeEventListener('resize', resize) }
+    return () => { removeEventListener('lucerna:consola', show); removeEventListener('resize', resize); removeEventListener('lucerna:sesion', restore) }
   }, [])
 
   useEffect(() => {
@@ -471,7 +483,9 @@ export default function VirtualConsole({ initialXml }: { initialXml?: string }) 
         <button className="btn subtle" onClick={() => { setOpen(false); setEdit(false) }}>← Diseño</button>
         {root && <button className="btn subtle" aria-pressed={edit} onClick={() => setEdit(!edit)}>{edit ? '✓ Terminar' : 'Editar distribución'}</button>}
         {edit && show && <button className="btn subtle" onClick={() => { const next = defaults(show.vc); setPos(next); setLiveRect(null); try { localStorage.removeItem(LIVE_KEY) } catch { /* sin almacenamiento */ } if (saved.current) save({ ...saved.current, pos: next }) }}>Restablecer</button>}
-        <label className="btn subtle">Cargar .qxw<input type="file" accept=".qxw" hidden onChange={(e) => { e.target.files?.[0]?.text().then((t) => read(t)); e.target.value = '' }} /></label>
+        <label className="btn subtle">Cargar .qxw<input type="file" accept=".qxw" hidden onChange={(e) => { e.target.files?.[0]?.text().then((t) => read(t, saved.current ?? undefined)); e.target.value = '' }} /></label>
+        <button className="btn subtle" style={{ width: 'auto' }} onClick={() => dispatchEvent(new Event('lucerna:abrir'))}>Abrir proyecto</button>
+        <button className="btn subtle" style={{ width: 'auto' }} onClick={() => dispatchEvent(new Event('lucerna:guardar'))}>Guardar proyecto</button>
         {error && <span role="alert">{error}</span>}
         {show && <button className="btn subtle" style={{ width: 'auto' }} onClick={() => setEditor(true)}>Ritmos</button>}
         <button className="btn subtle" style={{ width: 'auto' }} aria-pressed={midiPanel} onClick={() => { setMidiPanel(!midiPanel); setLearn(false); setTarget(null) }}>MIDI{learn ? ' ●' : ''}</button>
@@ -486,6 +500,13 @@ export default function VirtualConsole({ initialXml }: { initialXml?: string }) 
                 <option value="">{midi.inputs.length ? 'Todas las entradas' : 'No hay controladores conectados'}</option>
                 {midi.inputs.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
               </select>
+              <small role="status">
+                {midi.status === 'pidiendo' ? 'Pidiendo acceso MIDI…' : midi.status === 'error' ? 'Acceso MIDI no disponible' : `Acceso MIDI concedido · ${midi.inputs.length} ${midi.inputs.length === 1 ? 'entrada' : 'entradas'}`}
+              </small>
+              {midi.status === 'ok' && midi.inputs.length === 0 && (
+                <small>No se detecta ningún controlador. Conéctalo y pulsa «Buscar de nuevo». En Windows, cierra antes QLC+ y cualquier editor del fabricante, porque solo un programa puede usarlo a la vez.</small>
+              )}
+              <button className="btn subtle" onClick={midi.retry}>Buscar de nuevo</button>
               <small role="status">Último mensaje: {midi.last || 'ninguno'}</small>
               <button className="btn subtle" aria-pressed={learn} onClick={() => { setLearn(!learn); setTarget(null) }}>{learn ? '✓ Terminar de asignar' : 'Asignar controles'}</button>
               {learn && <small>{target ? `Ahora mueve o pulsa el control del controlador${midi.map[target] ? ' (sustituirá el actual)' : ''}.` : 'Pulsa un fader o botón de la consola para elegirlo.'}</small>}

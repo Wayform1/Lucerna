@@ -146,6 +146,7 @@ Los lux mostrados son una estimación orientativa a partir de lúmenes, ángulo 
 
 ## Consola virtual, DMX y música
 
+- **Proyecto único (.lmr):** al guardar, el archivo incluye las luminarias y también la consola de QLC+ (el `.qxw`), su distribución, la imagen en vivo, los ritmos, las asignaciones MIDI y los elementos del escenario. Al abrirlo en otro equipo todo queda como lo dejaste, sin volver a cargar el `.qxw`. Se puede abrir y guardar desde la propia consola.
 - **Consola:** el botón *Consola* abre la consola virtual de un archivo `.qxw` de QLC+ (faders, botones, escenas, matrices RGB y lista de cues) junto a la imagen en vivo. *Editar distribución* permite mover los controles y la imagen.
 - **DMX** (app de escritorio): salida **Art-Net** y **DMX USB** (Enttec Pro y compatibles, Open DMX). Arranca apagada; se elige en el desplegable de la consola.
 - **MIDI** (app de escritorio): en *MIDI* → *Asignar controles*, pulsa un fader o botón de la consola y luego mueve o pulsa el del controlador. Los faders usan CC o notas y los botones, notas o CC (≥ 64). Las asignaciones se guardan.

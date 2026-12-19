@@ -1,14 +1,16 @@
 import * as THREE from 'three'
 import { aimOf } from '../optics'
+import { isLight } from '../quality'
 import { useStore } from '../store'
 import type { Fixture } from '../types'
 
-const MAX_LIGHTS = 24
-const MAX_SHADOWS = 10 // cada sombra ocupa una unidad de textura de la GPU
+const LIGHT_MODE = isLight()
+const MAX_LIGHTS = LIGHT_MODE ? 3 : 24 // cada foco real encarece el dibujo del suelo y de los elementos
+const MAX_SHADOWS = LIGHT_MODE ? 0 : 10 // cada sombra ocupa una unidad de textura de la GPU
 
 /** Un foco real por luminaria, para iluminar el suelo y los elementos y proyectar sombras. */
 export function attachLights(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
-  renderer.shadowMap.enabled = true
+  renderer.shadowMap.enabled = !LIGHT_MODE
   renderer.shadowMap.type = THREE.PCFSoftShadowMap
   const lights: THREE.SpotLight[] = []
 
@@ -17,8 +19,10 @@ export function attachLights(scene: THREE.Scene, renderer: THREE.WebGLRenderer) 
     light.dispose()
   }
 
-  const sync = (fixtures: Fixture[]) => {
-    const count = Math.min(fixtures.length, MAX_LIGHTS)
+  const sync = (all: Fixture[]) => {
+    // Si hay más luminarias que focos reales, se usan las más intensas en cada momento.
+    const fixtures = all.length > MAX_LIGHTS ? [...all].sort((a, b) => b.intensity - a.intensity).slice(0, MAX_LIGHTS) : all
+    const count = fixtures.length
     while (lights.length > count) remove(lights.pop()!)
     while (lights.length < count) {
       const light = new THREE.SpotLight(0xffffff, 0, 0, 0.3, 0.35, 0)

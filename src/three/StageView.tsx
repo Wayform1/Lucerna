@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { attachElements } from './elements3d'
 import { attachLights } from './lights3d'
+import { isLight } from '../quality'
 import { getCatalog } from '../catalog'
 import { aimOf, beamLength, footprintOf } from '../optics'
 import { useStore } from '../store'
@@ -94,12 +95,14 @@ function createEngine(host: HTMLDivElement, apiRef: MutableRefObject<StageApi | 
   scene.fog = new THREE.FogExp2(0x07090c, 0.014)
 
   const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 500)
+  // Modo ligero: sin suavizado, resolución 1×, haces más simples y 30 fotogramas por segundo.
+  const light = isLight()
   const renderer = new THREE.WebGLRenderer({
-    antialias: true,
+    antialias: !light,
     preserveDrawingBuffer: true,
     powerPreference: 'high-performance',
   })
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
+  renderer.setPixelRatio(light ? 1 : Math.min(window.devicePixelRatio || 1, 2))
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.08
@@ -135,7 +138,7 @@ function createEngine(host: HTMLDivElement, apiRef: MutableRefObject<StageApi | 
   const selectionGroup = new THREE.Group()
   scene.add(envGroup, trussGroup, fixtureGroup, beamGroup, poolGroup, labelGroup, selectionGroup)
 
-  const unitCone = new THREE.ConeGeometry(1, 1, 48, 10, true)
+  const unitCone = new THREE.ConeGeometry(1, 1, light ? 24 : 48, light ? 4 : 10, true)
   unitCone.translate(0, -0.5, 0)
   const unitPool = new THREE.CircleGeometry(1, 64)
 
@@ -609,8 +612,29 @@ function createEngine(host: HTMLDivElement, apiRef: MutableRefObject<StageApi | 
 
   const clock = new THREE.Clock()
   let raf = 0
-  const loop = () => {
+  let lastFrame = 0
+  // Resolución adaptable (modo ligero): si el equipo no llega a unos 18 fotogramas por segundo, se dibuja con menos píxeles.
+  let ratio = 1
+  let windowStart = 0
+  let frames = 0
+  const startedAt = performance.now()
+  const loop = (now: number = performance.now()) => {
     raf = requestAnimationFrame(loop)
+    if (light && now - lastFrame < 30) return
+    lastFrame = now
+    if (light && now - startedAt > 3000) {
+      frames++
+      if (!windowStart) windowStart = now
+      if (now - windowStart > 1500) {
+        if ((now - windowStart) / frames > 55 && ratio > 0.5) {
+          ratio = Math.max(0.5, ratio * 0.8)
+          renderer.setPixelRatio(ratio)
+          resize()
+        }
+        windowStart = now
+        frames = 0
+      }
+    }
     const dt = clock.getDelta()
     const t = clock.elapsedTime
     for (const m of beamMaterials) m.uniforms.uTime.value = t

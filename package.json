@@ -1,7 +1,7 @@
 {
   "name": "lucerna",
   "private": true,
-  "version": "0.3.2",
+  "version": "0.3.4",
   "description": "Diseñador visual de iluminación escénica con catálogo QLC+ y proyectos .lmr",
   "author": "Lucerna",
   "license": "MIT",
@@ -79,7 +79,17 @@
         "AppImage",
         "deb"
       ],
-      "category": "Graphics"
+      "category": "Graphics",
+      "extraFiles": [
+        {
+          "from": "public/icons/icon-512.png",
+          "to": "lucerna.png"
+        },
+        {
+          "from": "scripts/instalar-linux.sh",
+          "to": "instalar.sh"
+        }
+      ]
     }
   },
   "allowScripts": {

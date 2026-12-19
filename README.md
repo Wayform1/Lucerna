@@ -153,3 +153,9 @@ Los lux mostrados son una estimación orientativa a partir de lúmenes, ángulo 
 - **Música:** el botón *Audio* detecta el ritmo con los graves. Los **ritmos** son focos con colores fijos que se encienden y apagan con la música; se editan en *Ritmos*.
 - **Elementos:** paneles, mesas, cubo y grada que se colocan y giran en el escenario, con luz y sombras.
 - **Hoja de ajuste:** grados de giro e inclinación de cada foco, para orientar las luminarias reales.
+
+## Linux
+
+Descarga `lucerna-X.Y.Z.tar.gz` de *Releases*, descomprímelo y, dentro de la carpeta, ejecuta `./instalar.sh`. Instala las dependencias, copia la aplicación a `/opt/lucerna`, añade el icono y el acceso en el menú y configura el sandbox. Para actualizar, repite con la versión nueva; para quitarla, `./instalar.sh --desinstalar`.
+
+En Linux los **gráficos ligeros** son el modo por defecto: sin suavizado, 30 fotogramas por segundo, 3 focos con luz real y resolución que se adapta sola si el equipo va justo. El botón *Gráficos* (esquina inferior derecha del escenario) cambia entre ligeros y altos. El botón *Actualizar* busca una versión nueva en GitHub y descarga el archivo de tu sistema.

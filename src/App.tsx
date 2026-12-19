@@ -1,4 +1,5 @@
 import AimSheet from './components/AimSheet'
+import AppTools from './components/AppTools'
 import ElementsPanel from './components/ElementsPanel'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import EmptyState from './components/EmptyState'
@@ -216,6 +217,7 @@ export default function App() {
           <StageView apiRef={apiRef} onFixtureClick={openInspector} />
           <ElementsPanel />
           <AimSheet />
+          <AppTools />
           <EmptyState onAdd={() => openLeft('catalog')} />
           <div className="viewport-hint">
             <Icon name="move" size={13} />

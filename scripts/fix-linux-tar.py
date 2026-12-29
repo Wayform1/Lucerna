@@ -9,7 +9,7 @@ import os
 import sys
 import tarfile
 
-EXECUTABLES = {"lucerna", "chrome_crashpad_handler"}
+EXECUTABLES = {"lucerna", "chrome_crashpad_handler", "instalar.sh"}
 SETUID = {"chrome-sandbox"}
 
 

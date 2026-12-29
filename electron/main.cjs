@@ -2,6 +2,7 @@ const { app, BrowserWindow, shell, Menu, session } = require('electron')
 const path = require('node:path')
 const fs = require('node:fs')
 const { setupDmx } = require('./dmx.cjs')
+const { setupUpdate } = require('./update.cjs')
 
 const isDev = !!process.env.VITE_DEV_SERVER_URL
 
@@ -28,7 +29,7 @@ function createWindow() {
     backgroundColor: '#0a0c0f',
     autoHideMenuBar: true,
     title: 'Lucerna — Diseño de iluminación escénica',
-    icon: path.join(__dirname, '..', 'build', 'icon.png'),
+    icon: path.join(__dirname, 'icon.png'), // dentro del paquete: electron/**/*
     webPreferences: {
       contextIsolation: true,
       sandbox: true,
@@ -70,6 +71,7 @@ app.whenReady().then(() => {
   })
 
   setupDmx()
+  setupUpdate()
   createWindow()
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()

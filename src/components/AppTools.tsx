@@ -27,6 +27,7 @@ function pickAsset(r: Release) {
 export default function AppTools() {
   const [result, setResult] = useState<Result | null>(null)
   const [busy, setBusy] = useState(false)
+  const [install, setInstall] = useState<{ progress: number; error?: string; manual?: string; installing?: boolean } | null>(null)
   const quality = getQuality()
 
   const check = async () => {
@@ -45,6 +46,15 @@ export default function AppTools() {
     }
   }
 
+  const bridge = (window as unknown as { lucernaUpdate?: { install(url: string): Promise<{ ok: boolean; error?: string; manual?: string; installing?: boolean }>; onProgress(cb: (p: number) => void): () => void } }).lucernaUpdate
+  const installNow = async (url: string) => {
+    setInstall({ progress: 0 })
+    const stop = bridge!.onProgress((progress) => setInstall((s) => (s && !s.installing ? { ...s, progress } : s)))
+    const r = await bridge!.install(url)
+    stop()
+    setInstall(r.ok ? { progress: 1, manual: r.manual, installing: r.installing } : { progress: 0, error: r.error })
+  }
+
   const linux = /Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent)
   return (
     <div style={{ position: 'absolute', right: 10, bottom: 10, zIndex: 5, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
@@ -54,9 +64,19 @@ export default function AppTools() {
             <>
               <b>Hay una versión nueva: {result.version}</b>
               <span>Tienes la {__APP_VERSION__}.</span>
-              {result.asset && <button className="btn subtle" onClick={() => window.open(result.asset!.url, '_blank')}>Descargar {result.asset.name}</button>}
+              {result.asset && bridge && !install && <button className="btn subtle" onClick={() => installNow(result.asset!.url)}>Actualizar e instalar</button>}
+              {install && (
+                <div role="status" style={{ display: 'grid', gap: 4 }}>
+                  {install.error ? <span style={{ color: '#ff8a80' }}>{install.error}</span>
+                    : install.installing ? <span>Instalando… Lucerna se cerrará y se abrirá sola. Si te pide la contraseña, es para instalar.</span>
+                    : install.manual ? <span style={{ whiteSpace: 'pre-wrap' }}>{install.manual}</span>
+                    : <span>Descargando… {Math.round(install.progress * 100)} %</span>}
+                  {install.error && <button className="btn subtle" onClick={() => installNow(result.asset!.url)}>Reintentar</button>}
+                </div>
+              )}
+              {result.asset && !bridge && <button className="btn subtle" onClick={() => window.open(result.asset!.url, '_blank')}>Descargar {result.asset.name}</button>}
               <button className="btn subtle" onClick={() => window.open(result.page, '_blank')}>Ver novedades</button>
-              {linux && <small>Al terminar, descomprime y ejecuta <code>./instalar.sh</code> para actualizar.</small>}
+              {linux && !bridge && <small>Al terminar, descomprime y ejecuta <code>./instalar.sh</code> para actualizar.</small>}
             </>
           ) : <span>{result.text}</span>}
           <button className="btn subtle" onClick={() => setResult(null)}>Cerrar</button>

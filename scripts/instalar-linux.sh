@@ -22,7 +22,7 @@ refresh() {
 }
 
 if [ "${1:-}" = "--desinstalar" ]; then
-  rm -rf "$APP" "$BIN/lucerna" "$APPS/lucerna.desktop" "$ICONS/lucerna.png"
+  rm -rf "$APP" "$BIN/lucerna" "$APPS/lucerna.desktop" "$ICONS/lucerna.png" "$DEST/usr/share/pixmaps/lucerna.png"
   refresh
   echo "Lucerna desinstalado. Tus proyectos .lmr no se han tocado."
   exit 0
@@ -33,19 +33,22 @@ fi
 if [ -z "$DEST" ] && command -v apt-get >/dev/null; then
   echo "Instalando dependencias…"
   apt-get update -qq || true
-  apt-get install -y libgtk-3-0 libnss3 libgbm1 libxss1 libxtst6 libatspi2.0-0 xdg-utils || true
+  apt-get install -y libgtk-3-0 libnss3 libgbm1 libxss1 libxtst6 libatspi2.0-0 xdg-utils libgtk-3-bin desktop-file-utils || true
   apt-get install -y libasound2t64 2>/dev/null || apt-get install -y libasound2 || true
 fi
 
 rm -rf "$APP"
-mkdir -p "$APP" "$BIN" "$APPS" "$ICONS"
+mkdir -p "$APP" "$BIN" "$APPS" "$ICONS" "$DEST/usr/share/pixmaps"
 cp -a "$HERE/." "$APP/"
 if [ -z "$DEST" ]; then
   chown root:root "$APP/chrome-sandbox"
 fi
 chmod 4755 "$APP/chrome-sandbox"
 ln -sf /opt/lucerna/lucerna "$BIN/lucerna"
-[ -f "$HERE/lucerna.png" ] && install -Dm644 "$HERE/lucerna.png" "$ICONS/lucerna.png"
+if [ -f "$HERE/lucerna.png" ]; then
+  install -Dm644 "$HERE/lucerna.png" "$ICONS/lucerna.png"
+  install -Dm644 "$HERE/lucerna.png" "$DEST/usr/share/pixmaps/lucerna.png" # alternativa si falla la caché de iconos
+fi
 
 cat > "$APPS/lucerna.desktop" <<DESKTOP
 [Desktop Entry]
